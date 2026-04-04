@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Introduction to AIBias: Longitudinal Bias Auditing</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Introduction to AIBias: Longitudinal Bias
+Auditing</h1>
+
+
+
+<div id="overview" class="section level2">
+<h2>Overview</h2>
+<p>Standard fairness audits treat bias as a <strong>snapshot</strong> —
+a single-point disparity measurement at one moment in time. But in
+sequential decision systems (loan approvals, parole reviews, hiring
+pipelines, credit scoring), decisions at time <span class="math inline">\(t\)</span> feed back into the features available
+at time <span class="math inline">\(t+1\)</span>.</p>
+<p><strong>AIBias</strong> treats algorithmic bias as a longitudinal
+process. It tracks:</p>
+<ul>
+<li>How group disparities <strong>evolve</strong> over repeated
+decisions</li>
+<li>Where disparities <strong>compound</strong> via transition
+dynamics</li>
+<li>Whether earlier decisions <strong>amplify</strong> later
+inequality</li>
+</ul>
+<hr />
+</div>
+<div id="the-synthetic-lending-dataset" class="section level2">
+<h2>The Synthetic Lending Dataset</h2>
+<p>The package ships with <code>lending_panel</code>, a 600-applicant ×
+6-year panel of synthetic loan decisions across three racial groups.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="fu">data</span>(lending_panel)</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="fu">head</span>(lending_panel)</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="co">#&gt;   applicant_id year     race income credit_score approved</span></span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a><span class="co">#&gt; 1     APP_0001 2015 Hispanic     58          719        1</span></span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="co">#&gt; 2     APP_0001 2016 Hispanic     69          759        1</span></span>
+<span id="cb1-6"><a href="#cb1-6" tabindex="-1"></a><span class="co">#&gt; 3     APP_0001 2017 Hispanic     59          580        1</span></span>
+<span id="cb1-7"><a href="#cb1-7" tabindex="-1"></a><span class="co">#&gt; 4     APP_0001 2018 Hispanic     69          677        1</span></span>
+<span id="cb1-8"><a href="#cb1-8" tabindex="-1"></a><span class="co">#&gt; 5     APP_0001 2019 Hispanic     56          674        0</span></span>
+<span id="cb1-9"><a href="#cb1-9" tabindex="-1"></a><span class="co">#&gt; 6     APP_0001 2020 Hispanic     57          619        0</span></span></code></pre></div>
+<div class="sourceCode" id="cb2"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="co"># Pooled approval rates by group</span></span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="fu">tapply</span>(lending_panel<span class="sc">$</span>approved, lending_panel<span class="sc">$</span>race, mean) <span class="sc">|&gt;</span> <span class="fu">round</span>(<span class="dv">3</span>)</span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="co">#&gt;    White    Black Hispanic </span></span>
+<span id="cb2-4"><a href="#cb2-4" tabindex="-1"></a><span class="co">#&gt;    0.775    0.514    0.579</span></span></code></pre></div>
+<p>Even from this simple tabulation we see a gap. But it misses the
+<em>dynamic</em> story: are disadvantaged groups less able to recover
+from a denial? Are gaps widening over time?</p>
+<hr />
+</div>
+<div id="step-1-build-the-audit-object" class="section level2">
+<h2>Step 1 — Build the Audit Object</h2>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a>obj <span class="ot">&lt;-</span> <span class="fu">aib_build</span>(</span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a>  <span class="at">data     =</span> lending_panel,</span>
+<span id="cb3-3"><a href="#cb3-3" tabindex="-1"></a>  <span class="at">id       =</span> <span class="st">&quot;applicant_id&quot;</span>,</span>
+<span id="cb3-4"><a href="#cb3-4" tabindex="-1"></a>  <span class="at">time     =</span> <span class="st">&quot;year&quot;</span>,</span>
+<span id="cb3-5"><a href="#cb3-5" tabindex="-1"></a>  <span class="at">group    =</span> <span class="st">&quot;race&quot;</span>,</span>
+<span id="cb3-6"><a href="#cb3-6" tabindex="-1"></a>  <span class="at">decision =</span> <span class="st">&quot;approved&quot;</span></span>
+<span id="cb3-7"><a href="#cb3-7" tabindex="-1"></a>)</span>
+<span id="cb3-8"><a href="#cb3-8" tabindex="-1"></a><span class="fu">print</span>(obj)</span>
+<span id="cb3-9"><a href="#cb3-9" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb3-10"><a href="#cb3-10" tabindex="-1"></a><span class="co">#&gt; == AIBias Audit Object ==</span></span>
+<span id="cb3-11"><a href="#cb3-11" tabindex="-1"></a><span class="co">#&gt;   Units       : 600 </span></span>
+<span id="cb3-12"><a href="#cb3-12" tabindex="-1"></a><span class="co">#&gt;   Time points : 6 ( 2015, 2016, 2017, 2018, 2019, 2020 )</span></span>
+<span id="cb3-13"><a href="#cb3-13" tabindex="-1"></a><span class="co">#&gt;   Groups      : White, Black, Hispanic </span></span>
+<span id="cb3-14"><a href="#cb3-14" tabindex="-1"></a><span class="co">#&gt;   Decision    : approved </span></span>
+<span id="cb3-15"><a href="#cb3-15" tabindex="-1"></a><span class="co">#&gt; </span></span>
+<span id="cb3-16"><a href="#cb3-16" tabindex="-1"></a><span class="co">#&gt;   Components populated:</span></span>
+<span id="cb3-17"><a href="#cb3-17" tabindex="-1"></a><span class="co">#&gt;     ✕ bias </span></span>
+<span id="cb3-18"><a href="#cb3-18" tabindex="-1"></a><span class="co">#&gt;     ✕ transitions </span></span>
+<span id="cb3-19"><a href="#cb3-19" tabindex="-1"></a><span class="co">#&gt;     ✕ amplification </span></span>
+<span id="cb3-20"><a href="#cb3-20" tabindex="-1"></a><span class="co">#&gt;     ✕ adjusted </span></span>
+<span id="cb3-21"><a href="#cb3-21" tabindex="-1"></a><span class="co">#&gt;     ✕ bootstrap</span></span></code></pre></div>
+<hr />
+</div>
+<div id="step-2-describe-bias-trajectories" class="section level2">
+<h2>Step 2 — Describe Bias Trajectories</h2>
+<p><code>aib_describe()</code> computes:</p>
+<ul>
+<li><span class="math inline">\(\hat{\pi}_g(t)\)</span>: group-specific
+decision rate at each wave</li>
+<li><span class="math inline">\(\hat{B}_{g,r}(t) = \hat{\pi}_g(t) -
+\hat{\pi}_r(t)\)</span>: raw bias trajectory</li>
+<li><span class="math inline">\(\hat{B}^*_{g,r}(t)\)</span>:
+standardized (SMD) trajectory</li>
+<li><span class="math inline">\(CB_{g,r}(T)\)</span>: cumulative bias
+burden</li>
+</ul>
+<div class="sourceCode" id="cb4"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" tabindex="-1"></a>obj <span class="ot">&lt;-</span> <span class="fu">aib_describe</span>(obj, <span class="at">ref_group =</span> <span class="st">&quot;White&quot;</span>)</span>
+<span id="cb4-2"><a href="#cb4-2" tabindex="-1"></a>obj<span class="sc">$</span>bias<span class="sc">$</span>cumulative</span>
+<span id="cb4-3"><a href="#cb4-3" tabindex="-1"></a><span class="co">#&gt; # A tibble: 2 × 7</span></span>
+<span id="cb4-4"><a href="#cb4-4" tabindex="-1"></a><span class="co">#&gt;   group    ref_group CB_raw CB_normalized CB_smd peak_disparity time_to_peak</span></span>
+<span id="cb4-5"><a href="#cb4-5" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;    &lt;chr&gt;      &lt;dbl&gt;         &lt;dbl&gt;  &lt;dbl&gt;          &lt;dbl&gt;        &lt;int&gt;</span></span>
+<span id="cb4-6"><a href="#cb4-6" tabindex="-1"></a><span class="co">#&gt; 1 Black    White      -1.56        -0.261  -3.31          0.292            3</span></span>
+<span id="cb4-7"><a href="#cb4-7" tabindex="-1"></a><span class="co">#&gt; 2 Hispanic White      -1.17        -0.196  -2.49          0.304            3</span></span></code></pre></div>
+<p>The cumulative burden (<code>CB_normalized</code>) summarizes the
+average disparity experienced across all waves — a single policy-facing
+number.</p>
+<div id="trajectory-plot" class="section level3">
+<h3>Trajectory Plot</h3>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">plot</span>(obj, <span class="at">type =</span> <span class="st">&quot;trajectory&quot;</span>)</span></code></pre></div>
+<p><img role="img" aria-label="Bias trajectory plot" src="data:image/png;base64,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" alt="Bias trajectory plot" /></p>
+<p>Both groups show a persistent negative disparity from wave 1. The gap
+is relatively stable, suggesting a <strong>persistent</strong> rather
+than purely growing pattern — but the dynamic analysis below reveals
+compounding beneath the surface.</p>
+</div>
+<div id="heatmap-disparity-surface" class="section level3">
+<h3>Heatmap — Disparity Surface</h3>
+<div class="sourceCode" id="cb6"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" tabindex="-1"></a><span class="fu">plot</span>(obj, <span class="at">type =</span> <span class="st">&quot;heatmap&quot;</span>)</span></code></pre></div>
+<p><img role="img" aria-label="Group-time disparity heatmap" src="data:image/png;base64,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" alt="Group-time disparity heatmap" /></p>
+<p>The heatmap displays the full group × time disparity surface. Red
+cells indicate disadvantaged periods.</p>
+<hr />
+</div>
+</div>
+<div id="step-3-transition-analysis" class="section level2">
+<h2>Step 3 — Transition Analysis</h2>
+<p>The key question for <strong>compounding bias</strong>: are
+disadvantaged groups less likely to <em>recover</em> after a denial, and
+less likely to <em>retain</em> approval?</p>
+<div class="sourceCode" id="cb7"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" tabindex="-1"></a>obj <span class="ot">&lt;-</span> <span class="fu">aib_transition</span>(obj, <span class="at">ref_group =</span> <span class="st">&quot;White&quot;</span>)</span>
+<span id="cb7-2"><a href="#cb7-2" tabindex="-1"></a></span>
+<span id="cb7-3"><a href="#cb7-3" tabindex="-1"></a><span class="co"># Recovery and retention gaps</span></span>
+<span id="cb7-4"><a href="#cb7-4" tabindex="-1"></a>obj<span class="sc">$</span>transitions<span class="sc">$</span>recovery_gap</span>
+<span id="cb7-5"><a href="#cb7-5" tabindex="-1"></a><span class="co">#&gt; # A tibble: 2 × 4</span></span>
+<span id="cb7-6"><a href="#cb7-6" tabindex="-1"></a><span class="co">#&gt;   group    p_recovery_g p_recovery_ref recovery_gap</span></span>
+<span id="cb7-7"><a href="#cb7-7" tabindex="-1"></a><span class="co">#&gt;   &lt;fct&gt;           &lt;dbl&gt;          &lt;dbl&gt;        &lt;dbl&gt;</span></span>
+<span id="cb7-8"><a href="#cb7-8" tabindex="-1"></a><span class="co">#&gt; 1 Black           0.41           0.656       -0.246</span></span>
+<span id="cb7-9"><a href="#cb7-9" tabindex="-1"></a><span class="co">#&gt; 2 Hispanic        0.464          0.656       -0.193</span></span>
+<span id="cb7-10"><a href="#cb7-10" tabindex="-1"></a>obj<span class="sc">$</span>transitions<span class="sc">$</span>retention_gap</span>
+<span id="cb7-11"><a href="#cb7-11" tabindex="-1"></a><span class="co">#&gt; # A tibble: 2 × 4</span></span>
+<span id="cb7-12"><a href="#cb7-12" tabindex="-1"></a><span class="co">#&gt;   group    p_retention_g p_retention_ref retention_gap</span></span>
+<span id="cb7-13"><a href="#cb7-13" tabindex="-1"></a><span class="co">#&gt;   &lt;fct&gt;            &lt;dbl&gt;           &lt;dbl&gt;         &lt;dbl&gt;</span></span>
+<span id="cb7-14"><a href="#cb7-14" tabindex="-1"></a><span class="co">#&gt; 1 Black            0.629           0.821        -0.192</span></span>
+<span id="cb7-15"><a href="#cb7-15" tabindex="-1"></a><span class="co">#&gt; 2 Hispanic         0.670           0.821        -0.151</span></span></code></pre></div>
+<div class="sourceCode" id="cb8"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" tabindex="-1"></a><span class="fu">plot</span>(obj, <span class="at">type =</span> <span class="st">&quot;transition&quot;</span>)</span></code></pre></div>
+<p><img role="img" aria-label="Transition probabilities plot" src="data:image/png;base64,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" alt="Transition probabilities plot" /></p>
+<p>The transition plot reveals the mechanism of compounding. Despite
+some overall disparity in approval rates, the <strong>recovery
+gap</strong> is the most consequential finding: after a denial, Black
+applicants recover at a much lower rate than White applicants, locking
+them into unfavorable states.</p>
+<div id="markov-state-evolution" class="section level3">
+<h3>Markov State Evolution</h3>
+<p>The Markov amplification operator <span class="math inline">\(A^{state}_{g,r}(T) = \sum_t \|v_g(t) -
+v_r(t)\|\)</span> quantifies cumulative divergence in state
+distributions:</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb9-1"><a href="#cb9-1" tabindex="-1"></a>obj<span class="sc">$</span>transitions<span class="sc">$</span>amp_state</span>
+<span id="cb9-2"><a href="#cb9-2" tabindex="-1"></a><span class="co">#&gt; # A tibble: 2 × 2</span></span>
+<span id="cb9-3"><a href="#cb9-3" tabindex="-1"></a><span class="co">#&gt;   group    A_state</span></span>
+<span id="cb9-4"><a href="#cb9-4" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;      &lt;dbl&gt;</span></span>
+<span id="cb9-5"><a href="#cb9-5" tabindex="-1"></a><span class="co">#&gt; 1 Black       1.56</span></span>
+<span id="cb9-6"><a href="#cb9-6" tabindex="-1"></a><span class="co">#&gt; 2 Hispanic    1.15</span></span></code></pre></div>
+<hr />
+</div>
+</div>
+<div id="step-4-amplification-analysis" class="section level2">
+<h2>Step 4 — Amplification Analysis</h2>
+<p>The amplification index measures:</p>
+<p><span class="math display">\[A_{g,r}(t) = B_{g,r}(t \mid 1) -
+B_{g,r}(t \mid 0)\]</span></p>
+<p>If <span class="math inline">\(A_{g,r}(t) \neq 0\)</span>, prior
+decision state is <strong>modifying</strong> the group disparity — the
+hallmark of dynamic rather than static bias.</p>
+<div class="sourceCode" id="cb10"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb10-1"><a href="#cb10-1" tabindex="-1"></a>obj <span class="ot">&lt;-</span> <span class="fu">aib_amplify</span>(obj, <span class="at">ref_group =</span> <span class="st">&quot;White&quot;</span>)</span>
+<span id="cb10-2"><a href="#cb10-2" tabindex="-1"></a>obj<span class="sc">$</span>amplification<span class="sc">$</span>cumulative</span>
+<span id="cb10-3"><a href="#cb10-3" tabindex="-1"></a><span class="co">#&gt; # A tibble: 2 × 5</span></span>
+<span id="cb10-4"><a href="#cb10-4" tabindex="-1"></a><span class="co">#&gt;   group    A_cumulative A_mean A_max T_amplifying</span></span>
+<span id="cb10-5"><a href="#cb10-5" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;           &lt;dbl&gt;  &lt;dbl&gt; &lt;dbl&gt;        &lt;int&gt;</span></span>
+<span id="cb10-6"><a href="#cb10-6" tabindex="-1"></a><span class="co">#&gt; 1 Black           0.266 0.0533 0.288            5</span></span>
+<span id="cb10-7"><a href="#cb10-7" tabindex="-1"></a><span class="co">#&gt; 2 Hispanic        0.212 0.0423 0.187            5</span></span></code></pre></div>
+<div class="sourceCode" id="cb11"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb11-1"><a href="#cb11-1" tabindex="-1"></a><span class="fu">plot</span>(obj, <span class="at">type =</span> <span class="st">&quot;amplification&quot;</span>)</span></code></pre></div>
+<p><img role="img" aria-label="Amplification index plot" src="data:image/png;base64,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" alt="Amplification index plot" /></p>
+<div id="narrative-interpretation" class="section level3">
+<h3>Narrative Interpretation</h3>
+<div class="sourceCode" id="cb12"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb12-1"><a href="#cb12-1" tabindex="-1"></a>obj<span class="sc">$</span>amplification<span class="sc">$</span>narratives</span>
+<span id="cb12-2"><a href="#cb12-2" tabindex="-1"></a><span class="co">#&gt; # A tibble: 2 × 2</span></span>
+<span id="cb12-3"><a href="#cb12-3" tabindex="-1"></a><span class="co">#&gt;   group    narrative                                                            </span></span>
+<span id="cb12-4"><a href="#cb12-4" tabindex="-1"></a><span class="co">#&gt;   &lt;chr&gt;    &lt;chr&gt;                                                                </span></span>
+<span id="cb12-5"><a href="#cb12-5" tabindex="-1"></a><span class="co">#&gt; 1 Black    Recovery disparity = -0.246: group Black is less likely to regain fa…</span></span>
+<span id="cb12-6"><a href="#cb12-6" tabindex="-1"></a><span class="co">#&gt; 2 Hispanic Recovery disparity = -0.193: group Hispanic is less likely to regain…</span></span></code></pre></div>
+<hr />
+</div>
+</div>
+<div id="step-5-covariate-adjustment" class="section level2">
+<h2>Step 5 — Covariate Adjustment</h2>
+<p>To separate “case mix” differences from residual disparity, fit a
+covariate-adjusted model:</p>
+<div class="sourceCode" id="cb13"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" tabindex="-1"></a>obj <span class="ot">&lt;-</span> <span class="fu">aib_adjust</span>(</span>
+<span id="cb13-2"><a href="#cb13-2" tabindex="-1"></a>  obj,</span>
+<span id="cb13-3"><a href="#cb13-3" tabindex="-1"></a>  <span class="at">formula   =</span> <span class="sc">~</span> income <span class="sc">+</span> credit_score,</span>
+<span id="cb13-4"><a href="#cb13-4" tabindex="-1"></a>  <span class="at">method    =</span> <span class="st">&quot;glm&quot;</span>,</span>
+<span id="cb13-5"><a href="#cb13-5" tabindex="-1"></a>  <span class="at">ref_group =</span> <span class="st">&quot;White&quot;</span></span>
+<span id="cb13-6"><a href="#cb13-6" tabindex="-1"></a>)</span>
+<span id="cb13-7"><a href="#cb13-7" tabindex="-1"></a></span>
+<span id="cb13-8"><a href="#cb13-8" tabindex="-1"></a><span class="co"># Adjusted trajectory</span></span>
+<span id="cb13-9"><a href="#cb13-9" tabindex="-1"></a><span class="fu">head</span>(obj<span class="sc">$</span>adjusted<span class="sc">$</span>trajectory)</span></code></pre></div>
+<hr />
+</div>
+<div id="step-6-bootstrap-confidence-intervals" class="section level2">
+<h2>Step 6 — Bootstrap Confidence Intervals</h2>
+<div class="sourceCode" id="cb14"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb14-1"><a href="#cb14-1" tabindex="-1"></a>obj <span class="ot">&lt;-</span> <span class="fu">aib_bootstrap</span>(obj, <span class="at">B =</span> <span class="dv">500</span>, <span class="at">seed =</span> <span class="dv">2024</span>, <span class="at">conf =</span> <span class="fl">0.95</span>)</span>
+<span id="cb14-2"><a href="#cb14-2" tabindex="-1"></a><span class="fu">plot</span>(obj, <span class="at">type =</span> <span class="st">&quot;trajectory&quot;</span>)  <span class="co"># Now includes ribbon CIs</span></span></code></pre></div>
+<hr />
+</div>
+<div id="one-shot-aib_audit" class="section level2">
+<h2>One-Shot: <code>aib_audit()</code></h2>
+<p>Run the full pipeline in one call:</p>
+<div class="sourceCode" id="cb15"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb15-1"><a href="#cb15-1" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">aib_audit</span>(</span>
+<span id="cb15-2"><a href="#cb15-2" tabindex="-1"></a>  lending_panel,</span>
+<span id="cb15-3"><a href="#cb15-3" tabindex="-1"></a>  <span class="at">id        =</span> <span class="st">&quot;applicant_id&quot;</span>,</span>
+<span id="cb15-4"><a href="#cb15-4" tabindex="-1"></a>  <span class="at">time      =</span> <span class="st">&quot;year&quot;</span>,</span>
+<span id="cb15-5"><a href="#cb15-5" tabindex="-1"></a>  <span class="at">group     =</span> <span class="st">&quot;race&quot;</span>,</span>
+<span id="cb15-6"><a href="#cb15-6" tabindex="-1"></a>  <span class="at">decision  =</span> <span class="st">&quot;approved&quot;</span>,</span>
+<span id="cb15-7"><a href="#cb15-7" tabindex="-1"></a>  <span class="at">ref_group =</span> <span class="st">&quot;White&quot;</span>,</span>
+<span id="cb15-8"><a href="#cb15-8" tabindex="-1"></a>  <span class="at">bootstrap =</span> <span class="cn">TRUE</span>,</span>
+<span id="cb15-9"><a href="#cb15-9" tabindex="-1"></a>  <span class="at">B         =</span> <span class="dv">200</span>,</span>
+<span id="cb15-10"><a href="#cb15-10" tabindex="-1"></a>  <span class="at">seed      =</span> <span class="dv">42</span></span>
+<span id="cb15-11"><a href="#cb15-11" tabindex="-1"></a>)</span>
+<span id="cb15-12"><a href="#cb15-12" tabindex="-1"></a></span>
+<span id="cb15-13"><a href="#cb15-13" tabindex="-1"></a><span class="fu">summary</span>(result)</span></code></pre></div>
+<hr />
+</div>
+<div id="formal-definition-of-bias-amplification" class="section level2">
+<h2>Formal Definition of Bias Amplification</h2>
+<p>A decision system exhibits <strong>bias amplification</strong> for
+group <span class="math inline">\(g\)</span> relative to reference group
+<span class="math inline">\(r\)</span> over times <span class="math inline">\(1, \ldots, T\)</span> if:</p>
+<ol style="list-style-type: decimal">
+<li><p><span class="math inline">\(|B_{g,r}(t)| &gt;
+|B_{g,r}(s)|\)</span> for some <span class="math inline">\(t &gt;
+s\)</span> (disparity grows), <strong>and</strong></p></li>
+<li><p>Either <span class="math inline">\(A_{g,r}(t) = B_{g,r}(t \mid 1)
+- B_{g,r}(t \mid 0) \neq 0\)</span> (prior decisions modulate current
+disparity), <strong>or</strong></p></li>
+<li><p><span class="math inline">\(P_g(t) \neq P_r(t)\)</span> (group
+transition matrices are unequal).</p></li>
+</ol>
+<p><strong>Proposition:</strong> If <span class="math inline">\(p_g^{11}(t) &lt; p_r^{11}(t)\)</span> and <span class="math inline">\(p_g^{01}(t) &lt; p_r^{01}(t)\)</span> for all
+<span class="math inline">\(t\)</span>, then under common initial
+conditions the favorable-decision probability for group <span class="math inline">\(g\)</span> weakly decreases relative to group
+<span class="math inline">\(r\)</span> over time, implying nonnegative
+cumulative disparity against group <span class="math inline">\(g\)</span>.</p>
+<p>This distinguishes <em>static persistent bias</em> (constant gap)
+from <em>dynamic compounding bias</em> (self-reinforcing gap driven by
+the decision process itself).</p>
+<hr />
+</div>
+<div id="summary-of-core-estimands" class="section level2">
+<h2>Summary of Core Estimands</h2>
+<table>
+<thead>
+<tr class="header">
+<th>Estimand</th>
+<th>Function</th>
+<th>Formula</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Bias trajectory</td>
+<td><code>aib_describe()</code></td>
+<td><span class="math inline">\(B_{g,r}(t)\)</span></td>
+</tr>
+<tr class="even">
+<td>Standardized trajectory</td>
+<td><code>aib_describe()</code></td>
+<td><span class="math inline">\(B^*_{g,r}(t)\)</span></td>
+</tr>
+<tr class="odd">
+<td>Cumulative burden</td>
+<td><code>aib_describe()</code></td>
+<td><span class="math inline">\(CB_{g,r}(T)\)</span></td>
+</tr>
+<tr class="even">
+<td>Recovery gap</td>
+<td><code>aib_transition()</code></td>
+<td><span class="math inline">\(\Delta^{01}_{g,r}\)</span></td>
+</tr>
+<tr class="odd">
+<td>Retention gap</td>
+<td><code>aib_transition()</code></td>
+<td><span class="math inline">\(\Delta^{11}_{g,r}\)</span></td>
+</tr>
+<tr class="even">
+<td>Amplification index</td>
+<td><code>aib_amplify()</code></td>
+<td><span class="math inline">\(A_{g,r}(t)\)</span></td>
+</tr>
+<tr class="odd">
+<td>Bias persistence</td>
+<td><code>aib_persistence()</code></td>
+<td><span class="math inline">\(PB_{g,r}(c)\)</span></td>
+</tr>
+</tbody>
+</table>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>
