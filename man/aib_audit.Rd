@@ -11,33 +11,45 @@ aib_audit(
   B = 500,
   seed = NULL,
   verbose = TRUE,
-  ...
+  ...,
+  decompose = TRUE,
+  lag = c("scheduled", "recorded"),
+  min_cell = 10
 )
 }
 \arguments{
-\item{object}{An \code{aibias} object from \code{\link[=aib_build]{aib_build()}}, OR a data frame
-(in which case \code{...} arguments are passed to \code{\link[=aib_build]{aib_build()}}).}
+\item{object}{An `aibias` object from [AIBias::aib_build()], OR a data frame
+(in which case `...` arguments are passed to [AIBias::aib_build()]).}
 
 \item{ref_group}{Character. Reference group.}
 
 \item{bootstrap}{Logical. Run bootstrap CIs? Default FALSE.}
 
-\item{B}{Integer. Bootstrap replicates if \code{bootstrap = TRUE}.}
+\item{B}{Integer. Bootstrap replicates if `bootstrap = TRUE`.}
 
 \item{seed}{Integer. Random seed.}
 
 \item{verbose}{Logical.}
 
-\item{...}{If \code{object} is a data frame, additional arguments passed
-to \code{\link[=aib_build]{aib_build()}}.}
+\item{...}{If `object` is a data frame, additional arguments passed
+to [AIBias::aib_build()].}
+
+\item{decompose}{Logical. Run [AIBias::aib_decompose()]? Default TRUE.}
+
+\item{lag}{Character. Pairing rule for transitions and the amplification
+index; see [AIBias::aib_transition()].}
+
+\item{min_cell}{Integer. Sparse-cell threshold passed to
+[AIBias::aib_decompose()].}
 }
 \value{
-A fully-populated \code{aibias} object.
+A fully-populated `aibias` object.
 }
 \description{
 A convenience wrapper that runs the complete audit pipeline:
-\code{aib_describe()} → \code{aib_transition()} → \code{aib_amplify()}.
-Optionally runs \code{aib_bootstrap()} for uncertainty quantification.
+`aib_describe()`, `aib_transition()`, `aib_amplify()` and
+`aib_decompose()`. Optionally runs `aib_bootstrap()` for uncertainty
+quantification of every component.
 }
 \examples{
 data(lending_panel)

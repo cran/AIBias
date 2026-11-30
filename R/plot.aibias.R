@@ -1,15 +1,19 @@
 #' Plot an aibias object
 #'
 #' @description
-#' Visualizes audit results. Supports four plot types:
+#' Visualizes audit results. Supports five plot types:
 #' - `"trajectory"`: Bias trajectory \eqn{B_{g,r}(t)} over time
 #' - `"heatmap"`: Group-time disparity surface
 #' - `"transition"`: Group-specific transition probabilities
 #' - `"amplification"`: Amplification index \eqn{A_{g,r}(t)} over time
+#' - `"decomposition"`: Components of the change in the gap at each step
+#'   (stacked bars) with the observed change (points), from
+#'   [AIBias::aib_decompose()]. Bootstrap intervals for the observed change
+#'   are drawn when available and `show_ci = TRUE`.
 #'
 #' @param x An `aibias` object.
 #' @param type Character. Plot type. One of `"trajectory"`, `"heatmap"`,
-#'   `"transition"`, `"amplification"`.
+#'   `"transition"`, `"amplification"`, `"decomposition"`.
 #' @param show_ci Logical. Show bootstrap CIs if available. Default TRUE.
 #' @param color_palette Character vector of colors for groups. If NULL,
 #'   uses a sensible default.
@@ -31,7 +35,8 @@
 #' @export
 plot.aibias <- function(x,
                         type          = c("trajectory", "heatmap",
-                                          "transition", "amplification"),
+                                          "transition", "amplification",
+                                          "decomposition"),
                         show_ci       = TRUE,
                         color_palette = NULL,
                         ...) {
@@ -41,7 +46,8 @@ plot.aibias <- function(x,
     trajectory   = .plot_trajectory(x, show_ci, color_palette),
     heatmap      = .plot_heatmap(x),
     transition   = .plot_transition(x, color_palette),
-    amplification = .plot_amplification(x, color_palette)
+    amplification = .plot_amplification(x, color_palette),
+    decomposition = .plot_decomposition(x, show_ci)
   )
 }
 
@@ -194,8 +200,8 @@ plot.aibias <- function(x,
     geom_point(size = 2.5) +
     scale_color_manual(values = pal) +
     labs(
-      title    = "Bias Amplification Index",
-      subtitle = expression(A[g*","*r](t) == B[g*","*r](t*"|"*1) - B[g*","*r](t*"|"*0)),
+      title    = "Amplification Index",
+      subtitle = "Recovery gap minus retention gap (mechanism sign)",
       x        = "Time",
       y        = expression(A[g*","*r](t)),
       color    = "Group"
@@ -204,6 +210,67 @@ plot.aibias <- function(x,
     theme(
       plot.title       = element_text(face = "bold"),
       panel.grid.minor = element_blank()
+    )
+}
+
+
+# ---- Decomposition plot ----------------------------------------------------
+
+.plot_decomposition <- function(obj, show_ci) {
+  if (is.null(obj$decomposition))
+    abort("Run `aib_decompose()` before plotting type = 'decomposition'.")
+
+  st <- obj$decomposition$steps
+  lab <- paste0(st$time_from, "-", st$time_to)
+  st$step <- factor(lab, levels = unique(lab))
+  comp_names <- c(decay = "Prior gap decay", recovery = "Recovery",
+                  retention = "Retention", sample_change = "Sample change")
+  long <- do.call(rbind, lapply(names(comp_names), function(v) {
+    data.frame(group = st$group, step = st$step, component = comp_names[[v]],
+               value = st[[v]], stringsAsFactors = FALSE)
+  }))
+  long$component <- factor(long$component, levels = unname(comp_names))
+
+  p <- ggplot() +
+    geom_hline(yintercept = 0, color = "grey60") +
+    geom_col(data = long,
+             aes(x = .data$step, y = .data$value, fill = .data$component),
+             width = 0.65, na.rm = TRUE) +
+    geom_point(data = st, aes(x = .data$step, y = .data$change),
+               size = 2.8, shape = 21, fill = "white", color = "black",
+               na.rm = TRUE)
+
+  bi <- obj$bootstrap$intervals
+  if (show_ci && !is.null(bi)) {
+    ci <- bi[bi$component == "decomposition" & bi$quantity == "change", ]
+    if (nrow(ci) > 0) {
+      ci <- merge(ci[, c("group", "time", "lo", "hi")],
+                  st[, c("group", "time", "step")], by = c("group", "time"))
+      p <- p + ggplot2::geom_errorbar(
+        data = ci, aes(x = .data$step, ymin = .data$lo, ymax = .data$hi),
+        width = 0.15, na.rm = TRUE)
+    }
+  }
+
+  p +
+    facet_wrap(~ .data$group) +
+    scale_fill_manual(values = c("#7570B3", "#D95F02", "#1B9E77", "#A6A6A6"),
+                      drop = FALSE) +
+    labs(
+      title    = "Why the Gap Changed",
+      subtitle = paste0("Change in gap vs. ", obj$decomposition$ref_group,
+                        " (points) and its components (bars)"),
+      x        = "Step",
+      y        = "Change in decision-rate gap",
+      fill     = NULL
+    ) +
+    theme_minimal(base_size = 13) +
+    theme(
+      plot.title         = element_text(face = "bold"),
+      panel.grid.major.x = element_blank(),
+      legend.position    = "bottom",
+      axis.text.x        = if (nlevels(st$step) > 3)
+        element_text(angle = 45, hjust = 1) else element_text()
     )
 }
 

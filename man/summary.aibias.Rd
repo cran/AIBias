@@ -7,7 +7,7 @@
 \method{summary}{aibias}(object, ...)
 }
 \arguments{
-\item{object}{An \code{aibias} object.}
+\item{object}{An `aibias` object.}
 
 \item{...}{Ignored.}
 }

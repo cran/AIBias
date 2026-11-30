@@ -7,7 +7,7 @@
 \method{print}{aibias}(x, ...)
 }
 \arguments{
-\item{x}{An \code{aibias} object.}
+\item{x}{An `aibias` object.}
 
 \item{...}{Ignored.}
 }

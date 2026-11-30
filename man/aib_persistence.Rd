@@ -7,7 +7,7 @@
 aib_persistence(object, threshold = 0.05)
 }
 \arguments{
-\item{object}{An \code{aibias} object with \verb{$bias} populated.}
+\item{object}{An `aibias` object with `$bias` populated.}
 
 \item{threshold}{Numeric. Minimum absolute disparity to count. Default 0.05.}
 }

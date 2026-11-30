@@ -4,25 +4,40 @@
 \alias{aib_transition}
 \title{Compute group-specific decision transition matrices and disparities}
 \usage{
-aib_transition(object, ref_group = NULL, verbose = TRUE)
+aib_transition(
+  object,
+  ref_group = NULL,
+  verbose = TRUE,
+  lag = c("scheduled", "recorded")
+)
 }
 \arguments{
-\item{object}{An \code{aibias} object from \code{\link[=aib_build]{aib_build()}}.}
+\item{object}{An `aibias` object from [AIBias::aib_build()].}
 
 \item{ref_group}{Character. Reference group. If NULL, uses first level.}
 
 \item{verbose}{Logical. Print summary.}
+
+\item{lag}{Character. How a decision is linked to the previous one.
+`"scheduled"` (default) uses the decision at the immediately preceding
+scheduled occasion and drops the transition when that occasion has no
+recorded decision. `"recorded"` uses the unit's previous data row,
+whatever its occasion; this was the only behavior in AIBias 0.1.1. The
+two agree on balanced panels without missing decisions.}
 }
 \value{
-The \code{aibias} object with \verb{$transitions} populated. Contains:
-\itemize{
-\item \code{probs}: Transition probabilities by group and time
-\item \code{pooled}: Pooled transition probabilities (time-averaged)
-\item \code{disparity}: Transition disparity \eqn{\Delta^{ab}_{g,r}(t)}
-\item \code{recovery_gap}: Disparity in 0->1 transitions (recovery)
-\item \code{retention_gap}: Disparity in 1->1 transitions (retention)
-\item \code{matrices}: Named list of 2x2 transition matrices per group
-}
+The `aibias` object with `$transitions` populated. Contains:
+  - `probs`: Transition probabilities by group and time
+  - `pooled`: Pooled transition probabilities (time-averaged)
+  - `disparity`: Transition disparity \eqn{\Delta^{ab}_{g,r}(t)}
+  - `recovery_gap`: Disparity in 0->1 transitions (recovery)
+  - `retention_gap`: Disparity in 1->1 transitions (retention)
+  - `matrices`: Named list of 2x2 transition matrices per group
+  - `counts`: transition counts by group, occasion and prior state
+  - `lag`: the pairing rule used
+
+When no unit in a group has a given prior state, the corresponding
+recovery or retention rate and gap are `NA`.
 }
 \description{
 Estimates group-specific Markov transition probabilities

@@ -57,8 +57,24 @@ obj$amplification$cumulative
 ## ----plot-amplification, fig.alt="Amplification index plot"-------------------
 plot(obj, type = "amplification")
 
-## ----narratives---------------------------------------------------------------
-obj$amplification$narratives
+## ----zero-index---------------------------------------------------------------
+sim <- aib_simulate(n = 20000, n_times = 3, groups = c("ref", "focal"),
+                    init = c(0.5, 0.5), p01 = c(0.2, 0.1),
+                    p11 = c(0.8, 0.7), seed = 2026)
+zobj <- aib_build(sim, "id", "time", "group", "decision", verbose = FALSE)
+zobj <- aib_transition(zobj, ref_group = "ref", verbose = FALSE)
+zobj <- aib_amplify(zobj, ref_group = "ref", verbose = FALSE)
+round(zobj$amplification$index$A_index, 3)
+zobj <- aib_decompose(zobj, ref_group = "ref", verbose = FALSE)
+zobj$decomposition$steps[, c("time_from", "time_to", "gap_prev", "gap_curr",
+                             "carry", "recovery", "retention")]
+
+## ----decompose----------------------------------------------------------------
+obj <- aib_decompose(obj, ref_group = "White")
+obj$decomposition$totals
+
+## ----plot-decompose, fig.alt="Decomposition of the change in the gap", fig.height=5----
+plot(obj, type = "decomposition")
 
 ## ----adjust, eval=FALSE-------------------------------------------------------
 # obj <- aib_adjust(
@@ -73,7 +89,8 @@ obj$amplification$narratives
 
 ## ----bootstrap, eval=FALSE----------------------------------------------------
 # obj <- aib_bootstrap(obj, B = 500, seed = 2024, conf = 0.95)
-# plot(obj, type = "trajectory")  # Now includes ribbon CIs
+# subset(obj$bootstrap$intervals, component == "decomposition_total")
+# plot(obj, type = "decomposition")  # adds intervals for the observed change
 
 ## ----audit, eval=FALSE--------------------------------------------------------
 # result <- aib_audit(
@@ -83,6 +100,7 @@ obj$amplification$narratives
 #   group     = "race",
 #   decision  = "approved",
 #   ref_group = "White",
+#   decompose = TRUE,
 #   bootstrap = TRUE,
 #   B         = 200,
 #   seed      = 42

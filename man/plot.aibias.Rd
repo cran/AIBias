@@ -6,17 +6,17 @@
 \usage{
 \method{plot}{aibias}(
   x,
-  type = c("trajectory", "heatmap", "transition", "amplification"),
+  type = c("trajectory", "heatmap", "transition", "amplification", "decomposition"),
   show_ci = TRUE,
   color_palette = NULL,
   ...
 )
 }
 \arguments{
-\item{x}{An \code{aibias} object.}
+\item{x}{An `aibias` object.}
 
-\item{type}{Character. Plot type. One of \code{"trajectory"}, \code{"heatmap"},
-\code{"transition"}, \code{"amplification"}.}
+\item{type}{Character. Plot type. One of `"trajectory"`, `"heatmap"`,
+`"transition"`, `"amplification"`, `"decomposition"`.}
 
 \item{show_ci}{Logical. Show bootstrap CIs if available. Default TRUE.}
 
@@ -26,16 +26,18 @@ uses a sensible default.}
 \item{...}{Ignored.}
 }
 \value{
-A \code{ggplot2} object.
+A `ggplot2` object.
 }
 \description{
-Visualizes audit results. Supports four plot types:
-\itemize{
-\item \code{"trajectory"}: Bias trajectory \eqn{B_{g,r}(t)} over time
-\item \code{"heatmap"}: Group-time disparity surface
-\item \code{"transition"}: Group-specific transition probabilities
-\item \code{"amplification"}: Amplification index \eqn{A_{g,r}(t)} over time
-}
+Visualizes audit results. Supports five plot types:
+- `"trajectory"`: Bias trajectory \eqn{B_{g,r}(t)} over time
+- `"heatmap"`: Group-time disparity surface
+- `"transition"`: Group-specific transition probabilities
+- `"amplification"`: Amplification index \eqn{A_{g,r}(t)} over time
+- `"decomposition"`: Components of the change in the gap at each step
+  (stacked bars) with the observed change (points), from
+  [AIBias::aib_decompose()]. Bootstrap intervals for the observed change
+  are drawn when available and `show_ci = TRUE`.
 }
 \examples{
 \donttest{

@@ -2,52 +2,61 @@
 % Please edit documentation in R/aib_amplify.R
 \name{aib_amplify}
 \alias{aib_amplify}
-\title{Compute dynamic bias amplification indices}
+\title{Contrast the recovery and retention gaps (amplification index)}
 \usage{
 aib_amplify(
   object,
   ref_group = NULL,
   sign = c("mechanism", "legacy"),
-  verbose = TRUE
+  verbose = TRUE,
+  lag = NULL
 )
 }
 \arguments{
-\item{object}{An \code{aibias} object from \code{\link[=aib_build]{aib_build()}}. Recommended to run
-\code{\link[=aib_transition]{aib_transition()}} first.}
+\item{object}{An `aibias` object from [AIBias::aib_build()]. Recommended to run
+[AIBias::aib_transition()] first.}
 
 \item{ref_group}{Character. Reference group.}
 
 \item{sign}{Character; \code{"mechanism"} (default) or \code{"legacy"}.
-Under \code{"mechanism"}: negative values indicate recovery-driven
-amplification against the focal group; positive values indicate
-retention-driven amplification. Under \code{"legacy"}: positive values
-indicate compounding against the focal group. Note: prior versions used
-the \code{"legacy"} sign convention.}
+Under \code{"mechanism"} the reported index is
+\eqn{(p_{11,r} - p_{11,g}) - (p_{01,r} - p_{01,g})}: negative values mean
+the focal group's recovery shortfall exceeds its retention shortfall,
+positive values the reverse. Under \code{"legacy"} the sign is flipped,
+\eqn{B_{g,r}(t|1) - B_{g,r}(t|0)}.}
 
 \item{verbose}{Logical.}
+
+\item{lag}{Character or NULL. Pairing rule, as in
+[AIBias::aib_transition()]. If NULL, uses the rule stored by
+`aib_transition()` when present, otherwise `"scheduled"`.}
 }
 \value{
-The \code{aibias} object with \verb{$amplification} populated. Contains:
-\itemize{
-\item \code{lagged_disparity}: \eqn{B_{g,r}(t|d)} for d equal to 0 or 1
-\item \code{index}: Amplification index \eqn{A_{g,r}(t)}
-\item \code{cumulative}: \eqn{A_{g,r}(T)} summed over time
-\item \code{matrix_norm}: \eqn{\sum_t \|P_g(t) - P_r(t)\|}
-}
+The `aibias` object with `$amplification` populated. Contains:
+  - `lagged_disparity`: \eqn{B_{g,r}(t|d)} for d equal to 0 or 1
+  - `index`: \eqn{A_{g,r}(t)} by group and occasion
+  - `cumulative`: sum, mean and maximum of \eqn{|A_{g,r}(t)|} over occasions
+  - `matrix_norm`: \eqn{L_1} distance between pooled transition matrices
+  - `narratives`, `ref_group`, `sign`, `lag`
 }
 \description{
-Estimates the amplification index \eqn{A_{g,r}(t) = B_{g,r}(t|1) - B_{g,r}(t|0)},
-which measures how conditioning on prior decision state changes the group
-disparity at time \eqn{t}. Non-zero amplification indicates that prior
-decisions are shaping current disparities—the hallmark of compounding bias.
+Computes \eqn{A_{g,r}(t) = B_{g,r}(t|1) - B_{g,r}(t|0)}, where
+\eqn{B_{g,r}(t|d)} is the focal-minus-reference gap in the decision rate
+at \eqn{t} among units whose decision at \eqn{t-1} was \eqn{d}. Under the
+default sign convention this is the recovery gap minus the retention gap.
+The index measures how far the conditional gap depends on the prior
+decision. It does not by itself say whether the overall gap grew or
+shrank, or why: use [AIBias::aib_decompose()] for that.
 }
 \details{
-A decision system exhibits \strong{bias amplification} if:
-\enumerate{
-\item \eqn{|B_{g,r}(t)| > |B_{g,r}(s)|} for some \eqn{t > s} (disparity grows), AND
-\item \eqn{A_{g,r}(t) \neq 0} (prior decisions drive current disparity), OR
-\item \eqn{P_g(t) \neq P_r(t)} (transition matrices are unequal)
-}
+A zero index means the recovery and retention gaps are equal. It does
+not mean prior decisions are irrelevant: when both conditional gaps are
+negative and equal, the overall gap can still widen from one occasion to
+the next because the focal group enters each occasion with fewer
+favorable decisions. See the zero-index example in
+`vignette("introduction", package = "AIBias")`. The index is descriptive;
+reading it as a causal effect of prior decisions needs assumptions the
+audit data cannot check.
 }
 \examples{
 data(lending_panel)

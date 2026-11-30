@@ -7,7 +7,7 @@
 aib_describe(object, ref_group = NULL, weights = NULL, verbose = TRUE)
 }
 \arguments{
-\item{object}{An \code{aibias} object from \code{\link[=aib_build]{aib_build()}}.}
+\item{object}{An `aibias` object from [AIBias::aib_build()].}
 
 \item{ref_group}{Character. Reference group label. If NULL, uses the
 first group level.}
@@ -18,16 +18,14 @@ Length must equal the number of time points. If NULL, equal weights.}
 \item{verbose}{Logical. Print summary output.}
 }
 \value{
-The \code{aibias} object with \verb{$bias} populated. The bias element is
-a list with components:
-\itemize{
-\item \code{trajectory}: raw bias trajectory \eqn{B_{g,r}(t)}
-\item \code{trajectory_smd}: standardized bias trajectory \eqn{B^*_{g,r}(t)}
-\item \code{cumulative}: cumulative bias burden \eqn{CB_{g,r}(T)}
-\item \code{slope}: first differences \eqn{\Delta B_{g,r}(t)}
-\item \code{curvature}: second differences \eqn{\Delta^2 B_{g,r}(t)}
-\item \code{ref_group}: reference group used
-}
+The `aibias` object with `$bias` populated. The bias element is
+  a list with components:
+  - `trajectory`: raw bias trajectory \eqn{B_{g,r}(t)}
+  - `trajectory_smd`: standardized bias trajectory \eqn{B^*_{g,r}(t)}
+  - `cumulative`: cumulative bias burden \eqn{CB_{g,r}(T)}
+  - `slope`: first differences \eqn{\Delta B_{g,r}(t)}
+  - `curvature`: second differences \eqn{\Delta^2 B_{g,r}(t)}
+  - `ref_group`: reference group used
 }
 \description{
 Computes group decision rate trajectories, raw and standardized bias

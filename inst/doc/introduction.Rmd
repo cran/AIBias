@@ -30,7 +30,9 @@ decisions at time $t$ feed back into the features available at time $t+1$.
 
 - How group disparities **evolve** over repeated decisions
 - Where disparities **compound** via transition dynamics
-- Whether earlier decisions **amplify** later inequality
+- Why a gap changed from one occasion to the next: the prior gap carried
+  forward, recovery and retention gaps, or a change in who has a recorded
+  decision
 
 ---
 
@@ -94,9 +96,7 @@ plot(obj, type = "trajectory")
 ```
 
 Both groups show a persistent negative disparity from wave 1. The gap is
-relatively stable, suggesting a **persistent** rather than purely growing
-pattern — but the dynamic analysis below reveals compounding beneath the
-surface.
+relatively stable. The decomposition in Step 5 shows what keeps it stable.
 
 ### Heatmap — Disparity Surface
 
@@ -126,10 +126,15 @@ obj$transitions$retention_gap
 plot(obj, type = "transition")
 ```
 
-The transition plot reveals the mechanism of compounding. Despite some
-overall disparity in approval rates, the **recovery gap** is the most
-consequential finding: after a denial, Black applicants recover at a much
-lower rate than White applicants, locking them into unfavorable states.
+After a denial, Black and Hispanic applicants are approved the next year
+less often than White applicants (the recovery gap), and after an approval
+they keep it less often (the retention gap).
+
+By default, transitions link each decision to the decision at the
+immediately preceding scheduled occasion (`lag = "scheduled"`). A unit that
+misses an occasion contributes no transition into the next one. Use
+`lag = "recorded"` to link each decision to the unit's previous data row
+instead, which is what AIBias 0.1.1 did. The two agree on balanced panels.
 
 ### Markov State Evolution
 
@@ -142,14 +147,17 @@ obj$transitions$amp_state
 
 ---
 
-## Step 4 — Amplification Analysis
+## Step 4 — Amplification Index
 
-The amplification index measures:
+The amplification index contrasts the gap among units with a favorable
+prior decision and the gap among units with an unfavorable one:
 
-$$A_{g,r}(t) = B_{g,r}(t \mid 1) - B_{g,r}(t \mid 0)$$
+$$A_{g,r}(t) = B_{g,r}(t \mid 1) - B_{g,r}(t \mid 0).$$
 
-If $A_{g,r}(t) \neq 0$, prior decision state is **modifying** the group
-disparity — the hallmark of dynamic rather than static bias.
+Under the default `sign = "mechanism"`, `aib_amplify()` reports
+$-A_{g,r}(t)$, which equals the recovery gap minus the retention gap.
+Negative values mean the focal group's shortfall after a denial is larger
+than its shortfall after an approval.
 
 ```{r amplify}
 obj <- aib_amplify(obj, ref_group = "White")
@@ -160,15 +168,87 @@ obj$amplification$cumulative
 plot(obj, type = "amplification")
 ```
 
-### Narrative Interpretation
-
-```{r narratives}
-obj$amplification$narratives
-```
+The index says whether the conditional gap depends on the prior decision.
+It does not say whether the overall gap is growing. The next section shows
+a case where the index is exactly zero and the gap still widens.
 
 ---
 
-## Step 5 — Covariate Adjustment
+## Step 5 — Why Did the Gap Change?
+
+### A zero index with a widening gap
+
+Suppose both groups start with 50% favorable decisions. The reference
+group recovers with probability 0.2 and retains with probability 0.8; the
+focal group recovers with 0.1 and retains with 0.7. Both conditional gaps
+equal $-0.10$, so the amplification index is zero. Yet the approval gap
+goes from 0 to $-0.10$ to $-0.16$.
+
+```{r zero-index}
+sim <- aib_simulate(n = 20000, n_times = 3, groups = c("ref", "focal"),
+                    init = c(0.5, 0.5), p01 = c(0.2, 0.1),
+                    p11 = c(0.8, 0.7), seed = 2026)
+zobj <- aib_build(sim, "id", "time", "group", "decision", verbose = FALSE)
+zobj <- aib_transition(zobj, ref_group = "ref", verbose = FALSE)
+zobj <- aib_amplify(zobj, ref_group = "ref", verbose = FALSE)
+round(zobj$amplification$index$A_index, 3)
+zobj <- aib_decompose(zobj, ref_group = "ref", verbose = FALSE)
+zobj$decomposition$steps[, c("time_from", "time_to", "gap_prev", "gap_curr",
+                             "carry", "recovery", "retention")]
+```
+
+The gap widens because the focal group enters the second step with fewer
+approvals, and approvals persist (`carry`), on top of the recovery and
+retention gaps.
+
+### The decomposition
+
+`aib_decompose()` makes this exact for any panel. For each pair of
+consecutive occasions it takes the units with a recorded decision at both
+(the paired units) and splits the current gap among them as
+
+$$\Delta^P_t = \bar s\,\Delta^P_{t-1} + (1-\bar q)\,\Delta p_{01} +
+\bar q\,\Delta p_{11},$$
+
+where $\bar q$ is the two groups' average share favorable at $t-1$,
+$\bar s$ their average retention-minus-recovery rate, and $\Delta$ means
+focal minus reference. Two more terms, $S_{t-1}$ and $S_t$, record how far
+the full observed gap at each occasion differs from the paired gap. The
+change in the observed gap is then
+
+$$\Delta_t - \Delta_{t-1} = \underbrace{(\bar s - 1)\Delta^P_{t-1}}_{\text{decay}}
++ \underbrace{(1-\bar q)\Delta p_{01}}_{\text{recovery}}
++ \underbrace{\bar q\,\Delta p_{11}}_{\text{retention}}
++ \underbrace{(S_t - S_{t-1})}_{\text{sample change}}.$$
+
+The decay term is the part of the prior gap that does not carry forward.
+The identity is exact for the recorded data; it needs no assumption that
+prior decisions cause later ones.
+
+```{r decompose}
+obj <- aib_decompose(obj, ref_group = "White")
+obj$decomposition$totals
+```
+
+```{r plot-decompose, fig.alt="Decomposition of the change in the gap", fig.height=5}
+plot(obj, type = "decomposition")
+```
+
+In the lending panel the gap for Black applicants barely moves, but not
+because it carries forward. Approval persists only weakly ($\bar s$ is
+small), so each year most of the prior gap decays. The recovery and
+retention gaps recreate it at every decision. A remedy aimed only at past
+denials would leave most of this gap in place.
+
+The panel is complete, so the sample terms are zero. When decisions are
+missing, `aib_decompose()` reports how many units were present, how many
+had a decision and how many were paired, and flags steps where a
+prior-state cell is empty (`supported = FALSE`) or smaller than `min_cell`
+(`sparse = TRUE`).
+
+---
+
+## Step 6 — Covariate Adjustment
 
 To separate "case mix" differences from residual disparity, fit a
 covariate-adjusted model:
@@ -187,11 +267,15 @@ head(obj$adjusted$trajectory)
 
 ---
 
-## Step 6 — Bootstrap Confidence Intervals
+## Step 7 — Bootstrap Intervals
+
+`aib_bootstrap()` resamples whole applicant histories and recomputes every
+component already in the object, including the decomposition.
 
 ```{r bootstrap, eval=FALSE}
 obj <- aib_bootstrap(obj, B = 500, seed = 2024, conf = 0.95)
-plot(obj, type = "trajectory")  # Now includes ribbon CIs
+subset(obj$bootstrap$intervals, component == "decomposition_total")
+plot(obj, type = "decomposition")  # adds intervals for the observed change
 ```
 
 ---
@@ -208,6 +292,7 @@ result <- aib_audit(
   group     = "race",
   decision  = "approved",
   ref_group = "White",
+  decompose = TRUE,
   bootstrap = TRUE,
   B         = 200,
   seed      = 42
@@ -218,26 +303,17 @@ summary(result)
 
 ---
 
-## Formal Definition of Bias Amplification
+## A Note on Interpretation
 
-A decision system exhibits **bias amplification** for group $g$ relative to
-reference group $r$ over times $1, \ldots, T$ if:
+If at every occasion $p_g^{11}(t) \le p_r^{11}(t)$, $p_g^{01}(t) \le
+p_r^{01}(t)$ and $p_r^{11}(t) \ge p_r^{01}(t)$, and both groups start at
+the same rate, then the focal group's favorable-decision rate never exceeds
+the reference group's. The gap need not widen at every step, however, and
+it can level off. The decomposition shows which terms hold it where it is.
 
-1. $|B_{g,r}(t)| > |B_{g,r}(s)|$ for some $t > s$ (disparity grows), **and**
-
-2. Either $A_{g,r}(t) = B_{g,r}(t \mid 1) - B_{g,r}(t \mid 0) \neq 0$
-   (prior decisions modulate current disparity), **or**
-
-3. $P_g(t) \neq P_r(t)$ (group transition matrices are unequal).
-
-**Proposition:** If $p_g^{11}(t) < p_r^{11}(t)$ and $p_g^{01}(t) < p_r^{01}(t)$
-for all $t$, then under common initial conditions the favorable-decision
-probability for group $g$ weakly decreases relative to group $r$ over time,
-implying nonnegative cumulative disparity against group $g$.
-
-This distinguishes *static persistent bias* (constant gap) from
-*dynamic compounding bias* (self-reinforcing gap driven by the decision
-process itself).
+All quantities here describe recorded decisions. Reading the transition
+gaps or the decomposition as effects of earlier decisions on later ones
+requires assumptions about how decisions and observation are generated.
 
 ---
 
@@ -251,4 +327,5 @@ process itself).
 | Recovery gap | `aib_transition()` | $\Delta^{01}_{g,r}$ |
 | Retention gap | `aib_transition()` | $\Delta^{11}_{g,r}$ |
 | Amplification index | `aib_amplify()` | $A_{g,r}(t)$ |
+| Gap decomposition | `aib_decompose()` | decay, recovery, retention, sample change |
 | Bias persistence | `aib_persistence()` | $PB_{g,r}(c)$ |

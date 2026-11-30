@@ -13,31 +13,27 @@ aib_adjust(
 )
 }
 \arguments{
-\item{object}{An \code{aibias} object from \code{\link[=aib_build]{aib_build()}}.}
+\item{object}{An `aibias` object from [AIBias::aib_build()].}
 
 \item{formula}{A one-sided formula specifying covariates, e.g.
-\code{~ age + income + prior_score}. The group and time variables are
+`~ age + income + prior_score`. The group and time variables are
 added automatically.}
 
-\item{method}{One of \code{"glm"}, \code{"gam"}, or \code{"mixed"}.
-\itemize{
-\item \code{"glm"}: logistic regression
-\item \code{"gam"}: generalized additive model (requires mgcv)
-\item \code{"mixed"}: GLMM with random intercept for id (requires lme4)
-}}
+\item{method}{One of `"glm"`, `"gam"`, or `"mixed"`.
+- `"glm"`: logistic regression
+- `"gam"`: generalized additive model (requires mgcv)
+- `"mixed"`: GLMM with random intercept for id (requires lme4)}
 
 \item{ref_group}{Character. Reference group.}
 
 \item{verbose}{Logical.}
 }
 \value{
-The \code{aibias} object with \verb{$adjusted} populated, containing:
-\itemize{
-\item \code{trajectory}: adjusted bias trajectory
-\item \code{marginal_rates}: marginal predicted rates by group and time
-\item \code{model}: the fitted model object
-\item \code{formula_used}: the full formula passed to the model
-}
+The `aibias` object with `$adjusted` populated, containing:
+  - `trajectory`: adjusted bias trajectory
+  - `marginal_rates`: marginal predicted rates by group and time
+  - `model`: the fitted model object
+  - `formula_used`: the full formula passed to the model
 }
 \description{
 Estimates covariate-adjusted bias trajectories by fitting a model for

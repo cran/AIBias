@@ -18,7 +18,7 @@ library(ggplot2)
 #
 # Both groups start at the same 50% initial approval rate.
 # The minority group has lower recovery AND lower retention,
-# generating dynamic amplification of disparity over time.
+# so the approval gap opens up over time.
 
 set.seed(2024)
 N  <- 20
@@ -63,6 +63,7 @@ obj <- aib_build(panel, "id", "time", "group", "decision")
 obj <- aib_describe(obj,   ref_group = "Majority")
 obj <- aib_transition(obj, ref_group = "Majority")
 obj <- aib_amplify(obj,    ref_group = "Majority")
+obj <- aib_decompose(obj,  ref_group = "Majority")
 obj <- aib_bootstrap(obj,  B = 500, seed = 42)
 
 summary(obj)
@@ -92,12 +93,19 @@ print(fig3)
 # =============================================================
 # 6. FIGURE 4 - Amplification Index A(t)
 #    Line plot: A_g,r(t) over time
-#    Non-zero => prior decisions compound current disparity
+#    Recovery gap minus retention gap
 # =============================================================
 fig4 <- plot(obj, type = "amplification")
 print(fig4)
 
-cat("\n=== All 4 figures displayed ===\n")
+# =============================================================
+# 7. FIGURE 5 - Why the gap changed
+#    Bars: decay, recovery, retention, sample change; points: change
+# =============================================================
+fig5 <- plot(obj, type = "decomposition")
+print(fig5)
+
+cat("\n=== All 5 figures displayed ===\n")
 
 # =============================================================
 # NOTE: These figures are produced by the package's built-in

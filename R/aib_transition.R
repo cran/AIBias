@@ -7,6 +7,12 @@
 #'
 #' @param object An `aibias` object from [AIBias::aib_build()].
 #' @param ref_group Character. Reference group. If NULL, uses first level.
+#' @param lag Character. How a decision is linked to the previous one.
+#'   `"scheduled"` (default) uses the decision at the immediately preceding
+#'   scheduled occasion and drops the transition when that occasion has no
+#'   recorded decision. `"recorded"` uses the unit's previous data row,
+#'   whatever its occasion; this was the only behavior in AIBias 0.1.1. The
+#'   two agree on balanced panels without missing decisions.
 #' @param verbose Logical. Print summary.
 #'
 #' @return The `aibias` object with `$transitions` populated. Contains:
@@ -16,6 +22,11 @@
 #'   - `recovery_gap`: Disparity in 0->1 transitions (recovery)
 #'   - `retention_gap`: Disparity in 1->1 transitions (retention)
 #'   - `matrices`: Named list of 2x2 transition matrices per group
+#'   - `counts`: transition counts by group, occasion and prior state
+#'   - `lag`: the pairing rule used
+#'
+#' When no unit in a group has a given prior state, the corresponding
+#' recovery or retention rate and gap are `NA`.
 #'
 #' @examples
 #' data(lending_panel)
@@ -26,8 +37,10 @@
 #' @export
 aib_transition <- function(object,
                            ref_group = NULL,
-                           verbose   = TRUE) {
+                           verbose   = TRUE,
+                           lag       = c("scheduled", "recorded")) {
   .check_aibias(object)
+  lag <- match.arg(lag)
 
   ref_group <- .resolve_ref_group(object, ref_group)
   data      <- object$data
@@ -37,15 +50,7 @@ aib_transition <- function(object,
   dec_col   <- object$meta$decision
 
   # ---- Build lag structure ------------------------------------------------
-  lagged <- data |>
-    arrange(.data[[id_col]], .data[[time_col]]) |>
-    group_by(.data[[id_col]]) |>
-    mutate(
-      D_lag  = dplyr::lag(.data[[dec_col]]),
-      T_curr = .data[[time_col]]
-    ) |>
-    ungroup() |>
-    filter(!is.na(.data$D_lag))
+  lagged <- .lagged_pairs(object, lag)
 
   # ---- Estimate transition probabilities by group x time ------------------
   trans_long <- lagged |>
@@ -69,6 +74,11 @@ aib_transition <- function(object,
       names_from  = "trans_type",
       values_from = c("n_total", "n_pos", "p_01_or_11")
     )
+  # A prior state with no units in any group leaves its columns out
+  for (nm in c("n_total_p01", "n_total_p11", "n_pos_p01", "n_pos_p11"))
+    if (!nm %in% names(trans_wide)) trans_wide[[nm]] <- 0L
+  for (nm in c("p_01_or_11_p01", "p_01_or_11_p11"))
+    if (!nm %in% names(trans_wide)) trans_wide[[nm]] <- NA_real_
 
   # ---- Pooled (time-averaged) transition probs per group ------------------
   pooled <- lagged |>
@@ -80,6 +90,12 @@ aib_transition <- function(object,
       .groups     = "drop"
     ) |>
     rename(group = 1, from_state = 2)
+  # Keep a row for every group and prior state, so empty cells give NA gaps
+  pooled <- tidyr::complete(
+    pooled,
+    group = factor(levels(data[[grp_col]]), levels = levels(data[[grp_col]])),
+    from_state = c(0L, 1L),
+    fill = list(n_total = 0L, n_pos = 0L, p_transition = NA_real_))
 
   # ---- Transition disparities relative to ref group ----------------------
   ref_trans <- trans_wide |>
@@ -156,7 +172,10 @@ aib_transition <- function(object,
     matrices     = matrices,
     state_evol   = state_evol,
     amp_state    = amp_state,
-    ref_group    = ref_group
+    counts       = trans_long |>
+      select("group", "time", "from_state", "n_total", "n_pos"),
+    ref_group    = ref_group,
+    lag          = lag
   )
 
   if (verbose) {

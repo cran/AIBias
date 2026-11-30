@@ -80,7 +80,7 @@ aib_describe <- function(object,
   trajectory <- bind_rows(traj_list)
 
   # ---- Cumulative bias burden -------------------------------------------
-  T       <- max(trajectory$time)
+  T       <- object$meta$n_times
   wt_arg  <- weights
   if (is.null(wt_arg)) wt_arg <- rep(1, T)
   if (length(wt_arg) != T) {
@@ -94,9 +94,9 @@ aib_describe <- function(object,
     summarise(
       CB_raw         = sum(.data$wt * .data$B_raw, na.rm = TRUE),
       CB_normalized  = sum(.data$wt * .data$B_raw, na.rm = TRUE) /
-                         sum(.data$wt, na.rm = TRUE),
+                         sum(.data$wt[!is.na(.data$B_raw)]),
       CB_smd         = sum(.data$wt * .data$B_smd, na.rm = TRUE),
-      peak_disparity = max(abs(.data$B_raw), na.rm = TRUE),
+      peak_disparity = .safe_max(abs(.data$B_raw)),
       time_to_peak   = .data$time[which.max(abs(.data$B_raw))],
       .groups        = "drop"
     )

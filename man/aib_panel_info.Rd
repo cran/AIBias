@@ -7,7 +7,7 @@
 aib_panel_info(object)
 }
 \arguments{
-\item{object}{An \code{aibias} object.}
+\item{object}{An `aibias` object.}
 }
 \value{
 A tibble summarizing observation counts per unit.

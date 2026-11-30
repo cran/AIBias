@@ -2,12 +2,18 @@
 #'
 #' @description
 #' A convenience wrapper that runs the complete audit pipeline:
-#' `aib_describe()` → `aib_transition()` → `aib_amplify()`.
-#' Optionally runs `aib_bootstrap()` for uncertainty quantification.
+#' `aib_describe()`, `aib_transition()`, `aib_amplify()` and
+#' `aib_decompose()`. Optionally runs `aib_bootstrap()` for uncertainty
+#' quantification of every component.
 #'
 #' @param object An `aibias` object from [AIBias::aib_build()], OR a data frame
 #'   (in which case `...` arguments are passed to [AIBias::aib_build()]).
 #' @param ref_group Character. Reference group.
+#' @param decompose Logical. Run [AIBias::aib_decompose()]? Default TRUE.
+#' @param lag Character. Pairing rule for transitions and the amplification
+#'   index; see [AIBias::aib_transition()].
+#' @param min_cell Integer. Sparse-cell threshold passed to
+#'   [AIBias::aib_decompose()].
 #' @param bootstrap Logical. Run bootstrap CIs? Default FALSE.
 #' @param B Integer. Bootstrap replicates if `bootstrap = TRUE`.
 #' @param seed Integer. Random seed.
@@ -37,7 +43,12 @@ aib_audit <- function(object,
                       B         = 500,
                       seed      = NULL,
                       verbose   = TRUE,
-                      ...) {
+                      ...,
+                      decompose = TRUE,
+                      lag       = c("scheduled", "recorded"),
+                      min_cell  = 10) {
+
+  lag <- match.arg(lag)
 
   # Allow passing a data frame directly
   if (is.data.frame(object)) {
@@ -48,9 +59,16 @@ aib_audit <- function(object,
     if (verbose) cli_h1("AIBias Full Audit")
   }
 
+  ref_group <- .resolve_ref_group(object, ref_group)
   object <- aib_describe(object,   ref_group = ref_group, verbose = verbose)
-  object <- aib_transition(object, ref_group = ref_group, verbose = verbose)
-  object <- aib_amplify(object,    ref_group = ref_group, verbose = verbose)
+  object <- aib_transition(object, ref_group = ref_group, lag = lag,
+                           verbose = verbose)
+  object <- aib_amplify(object,    ref_group = ref_group, lag = lag,
+                        verbose = verbose)
+  if (decompose) {
+    object <- aib_decompose(object, ref_group = ref_group,
+                            min_cell = min_cell, verbose = verbose)
+  }
 
   if (bootstrap) {
     object <- aib_bootstrap(object, B = B, ref_group = ref_group,

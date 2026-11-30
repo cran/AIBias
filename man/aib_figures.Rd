@@ -17,9 +17,9 @@ The path to the copied script, invisibly.
 }
 \description{
 Copies the paper figures script to your working directory and optionally
-runs it. The script produces four publication-ready figures illustrating
-bias trajectory, transition asymmetry, amplification index, and cumulative
-burden from a toy simulation (N=20, T=3).
+runs it. The script produces five figures (bias trajectory, disparity
+heatmap, transition probabilities, amplification index and gap
+decomposition) from a toy simulation (N=20, T=3).
 }
 \examples{
 \donttest{

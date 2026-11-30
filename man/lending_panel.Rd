@@ -7,16 +7,16 @@
 \format{
 A data frame with 3,600 rows and 6 columns:
 \describe{
-\item{applicant_id}{Character. Unique applicant identifier.}
-\item{year}{Integer. Year of application (2015–2020).}
-\item{race}{Factor. Racial group: White, Black, Hispanic.}
-\item{income}{Numeric. Annual income (thousands USD).}
-\item{credit_score}{Numeric. Credit score (300–850).}
-\item{approved}{Integer. Loan approval decision (1 = approved, 0 = denied).}
+  \item{applicant_id}{Character. Unique applicant identifier.}
+  \item{year}{Integer. Year of application (2015–2020).}
+  \item{race}{Factor. Racial group: White, Black, Hispanic.}
+  \item{income}{Numeric. Annual income (thousands USD).}
+  \item{credit_score}{Numeric. Credit score (300–850).}
+  \item{approved}{Integer. Loan approval decision (1 = approved, 0 = denied).}
 }
 }
 \source{
-Synthetic data generated via \code{data-raw/lending_panel.R}.
+Synthetic data generated via `data-raw/lending_panel.R`.
 }
 \usage{
 lending_panel

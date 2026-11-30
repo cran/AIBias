@@ -8,14 +8,15 @@
 \description{
 AIBias treats algorithmic bias as a longitudinal process on repeated
 decisions, not a one-time snapshot. The package provides tools for:
-\itemize{
-\item \strong{Trajectory analysis}: How group-level decision disparities evolve over time
-\item \strong{Transition analysis}: Where compounding occurs in decision sequences
-\item \strong{Amplification detection}: Whether prior decisions worsen later inequality
-}
-\subsection{Core Workflow}{
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{# Build the audit object
+- **Trajectory analysis**: How group-level decision disparities evolve over time
+- **Transition analysis**: Where compounding occurs in decision sequences
+- **Amplification detection**: Whether prior decisions worsen later inequality
+
+## Core Workflow
+
+```r
+# Build the audit object
 obj <- aib_build(data, id = "unit_id", time = "wave", group = "group",
                  decision = "approved")
 
@@ -29,19 +30,23 @@ amp    <- aib_amplify(obj)
 
 plot(obj, type = "trajectory")
 summary(obj)
-}\if{html}{\out{</div>}}
-}
+```
 }
 \seealso{
 Useful links:
 \itemize{
-  \item \url{https://github.com/causalfragility-lab/AIBias}
-  \item Report bugs at \url{https://github.com/causalfragility-lab/AIBias/issues}
+  \item \url{https://github.com/subirhait/AIBias}
+  \item Report bugs at \url{https://github.com/subirhait/AIBias/issues}
 }
 
 }
 \author{
 \strong{Maintainer}: Subir Hait \email{haitsubi@msu.edu} (\href{https://orcid.org/0009-0004-9871-9677}{ORCID})
+
+Authors:
+\itemize{
+  \item Subir Hait \email{haitsubi@msu.edu} (\href{https://orcid.org/0009-0004-9871-9677}{ORCID})
+}
 
 }
 \keyword{internal}
